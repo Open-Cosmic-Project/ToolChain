@@ -1,0 +1,2 @@
+# config.site para compilar cruzado a glibc: respuestas que configure no puede probar.
+gl_cv_func_strcasecmp_works=yes
