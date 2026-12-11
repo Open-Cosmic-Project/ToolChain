@@ -1,0 +1,15 @@
+# para que no se vaya la basura de compilación, aunque igual la mayoría ya los ejecuta ./cosmic-build, XD
+
+sysroot-arm64/
+
+.sysroot-build/
+
+.sysroot-gpu-build/
+
+base-arm64/
+
+.base-cache/
+
+.base-build-arm64/
+
+*.lock
