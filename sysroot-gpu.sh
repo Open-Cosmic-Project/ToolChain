@@ -105,6 +105,7 @@ fetch() { # name tag commit url
 
 meson_shared() { # name opts...
   local name="$1"; shift
+  rm -rf "$WORK/b/$name"
   # Búsquedas del HOST (native: true): native.ini las limita a $NATIVE (wayland-scanner), nunca al sysroot aarch64.
   # Búsquedas del TARGET: las resuelve meson con pkg_config_libdir/sys_root del fichero cruzado.
   env PATH="$NATIVE/bin:$PATH" \

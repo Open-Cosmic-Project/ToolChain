@@ -5,7 +5,10 @@
 #   toolchain/fastfetch.sh            compila exactamente lo que dice fastfetch.lock y deja el árbol
 #                                     del paquete en toolchain/fastfetch-<arch>/ (raíz del paquete)
 # Variables: ARCH (arm64 por defecto), CROSS (prefijo del compilador), JOBS, FASTFETCH_REPO.
-# Necesita en el host: curl, git, tar, cmake (>= 3.21), make o ninja, sha256sum, sort con -V,
+# Parches: todo *.patch de patches/fastfetch/ (repo Patches) se aplica con `patch -p1` al fuente recién extraído
+# (hoy: sps-package-manager.patch, que le enseña a fastfetch a contar los paquetes de SPS). Si cambian o llega
+# una versión nueva que ya no los acepta, el script se detiene y dice cuál falló.
+# Necesita en el host: curl, git, patch, tar, cmake (>= 3.21), make o ninja, sha256sum, sort con -V,
 # y el compilador cruzado (aarch64-linux-gnu-gcc) si ARCH no es la del host.
 # Nota de confianza: los tarballs de tags de GitHub no vienen firmados. El sha256 del lock es de
 # primer uso (TOFU); revisa el diff de fastfetch.lock antes de subirlo.
@@ -57,7 +60,7 @@ update_lock() {
 }
 
 build() {
-  need curl; need cmake; need tar; need sha256sum
+  need curl; need cmake; need tar; need patch; need sha256sum
   [ -f "$LOCK" ] || die "no hay $LOCK; corre primero: $0 --update"
   local name ver file sum
   read -r name ver file sum < <(grep -v '^#' "$LOCK" | head -n1)
@@ -68,8 +71,20 @@ build() {
   local work="$HERE/.fastfetch-build-$ARCH"
   local src="$work/fastfetch-$ver" bld="$work/build-$ver" stage="$work/stage-$ver"
   mkdir -p "$work"
-  [ -d "$src" ] || tar -xzf "$CACHE/$file" -C "$work"
-  [ -d "$src" ] || die "el tarball no contiene fastfetch-$ver/"
+  # Huella de los parches: si cambian, se vuelve a extraer el fuente limpio y a parchear.
+  local pdir="$HERE/../patches/fastfetch" stamp="$work/.patched-$ver" want="none" pt
+  if compgen -G "$pdir/*.patch" >/dev/null; then want="$(cat "$pdir"/*.patch | sha256sum | cut -d' ' -f1)"; fi
+  if [ -d "$src" ] && [ "$(cat "$stamp" 2>/dev/null || true)" != "$want" ]; then rm -rf -- "$src"; fi
+  if [ ! -d "$src" ]; then
+    tar -xzf "$CACHE/$file" -C "$work"
+    [ -d "$src" ] || die "el tarball no contiene fastfetch-$ver/"
+    for pt in "$pdir"/*.patch; do
+      [ -e "$pt" ] || continue
+      echo "==> parche: $(basename "$pt")"
+      patch -p1 -d "$src" < "$pt" >/dev/null || die "el parche $(basename "$pt") no aplica a fastfetch $ver (¿versión nueva?): hay que rehacerlo"
+    done
+    echo "$want" > "$stamp"
+  fi
   if [ -d "$stage" ]; then rm -rf -- "$stage"; fi
 
   local cross_args=()
