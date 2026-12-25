@@ -15,6 +15,7 @@ JOBS="${JOBS:-$(nproc)}"
 
 # nombre|url|filtro de etiquetas (regex)
 LIBS=(
+  "ncurses|https://github.com/ThomasDickey/ncurses-snapshots.git|^v[0-9]+_[0-9]+$"
   "libudev-zero|https://github.com/illiliti/libudev-zero.git|^[0-9]+\.[0-9]+\.[0-9]+$"
   "libdrm|https://gitlab.freedesktop.org/mesa/drm.git|^libdrm-[0-9]+\.[0-9]+\.[0-9]+$"
   "libevdev|https://gitlab.freedesktop.org/libevdev/libevdev.git|^libevdev-[0-9]+\.[0-9]+\.[0-9]+$"
@@ -79,6 +80,19 @@ meson_build() { # name opts...
   DESTDIR="$SYSROOT" meson install -C "$WORK/b/$name"
 }
 
+# ncurses con caracteres anchos (ncursesw + tinfow) y estático: lo enlaza csh (build_csh.sh). Solo se instalan
+# bibliotecas y cabeceras: la base de datos terminfo necesita `tic` del equipo y no hace falta para compilar.
+ncurses_build() {
+  local src="$WORK/src/ncurses" host_args=()
+  [ -n "$CROSS" ] && host_args=(--host="${CROSS%-}" --build="$("$src/config.guess")")
+  ( cd "$src" && CC="${CROSS}gcc" AR="${CROSS}ar" RANLIB="${CROSS}ranlib" CFLAGS="-O2 -fPIC" ./configure "${host_args[@]}" \
+      --prefix=/usr --libdir=/usr/lib --without-shared --with-normal --without-debug --enable-widec --with-termlib \
+      --without-cxx --without-cxx-binding --without-ada --without-progs --without-tests --without-manpages \
+      --without-gpm --enable-pc-files --with-pkg-config-libdir=/usr/lib/pkgconfig --disable-stripping \
+    && make -j "$JOBS" libs \
+    && make DESTDIR="$SYSROOT" install.libs install.includes )
+}
+
 build_all() {
   [ -f "$LOCK" ] || { echo "falta $LOCK: ejecuta primero --update-sysroot" >&2; exit 1; }
   command -v meson >/dev/null && command -v "${CROSS}gcc" >/dev/null || { echo "faltan meson o ${CROSS}gcc" >&2; exit 1; }
@@ -98,6 +112,7 @@ build_all() {
       libudev-zero)
         make -C "$WORK/src/$name" -j "$JOBS" CC="${CROSS}gcc" AR="${CROSS}ar" CFLAGS="-O2 -fPIC" PREFIX=/usr \
           && make -C "$WORK/src/$name" PREFIX=/usr DESTDIR="$SYSROOT" install-static install-headers install-pkgconfig ;;
+      ncurses)      ncurses_build ;;
       libdrm)       meson_build libdrm -Dintel=disabled -Dradeon=disabled -Damdgpu=disabled -Dnouveau=disabled -Dvmwgfx=disabled -Dtests=false -Dman-pages=disabled -Dvalgrind=disabled ;;
       libevdev)     meson_build libevdev -Dtests=disabled -Ddocumentation=disabled ;;
       mtdev)        ( cd "$WORK/src/mtdev" && autoreconf -fi && ./configure --host="${CROSS%-}" --prefix=/usr --enable-static --disable-shared \
