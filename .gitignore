@@ -1,15 +1,15 @@
-# para que no se vaya la basura de compilación, aunque igual la mayoría ya los ejecuta ./cosmic-build, XD
+# Artefactos y cachés de compilación (por arquitectura)
+*-arm64/
+*-x86_64/
+*-riscv64/
+.*-build/
+.*-build-*/
+.*-cache/
+.*-cache-*/
 
-sysroot-arm64/
-
-.sysroot-build/
-
-.sysroot-gpu-build/
-
-base-arm64/
-
-.base-cache/
-
-.base-build-arm64/
-
+# Locks locales de toolchain
 *.lock
+
+# Mantener estructura mínima de fuentes / stub si aplica
+!fonts/.gitkeep
+!uki/linuxaa64.efi.stub
