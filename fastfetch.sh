@@ -115,6 +115,10 @@ build() {
   "${CROSS}strip" "$root/bin/fastfetch"
   mkdir -p "$root/share/licenses/fastfetch"
   cp "$src/LICENSE" "$root/share/licenses/fastfetch/LICENSE"
+  # Archivos propios de CosmicOS (logo y configuración por omisión): patches/fastfetch/overlay/ se copia encima
+  # del árbol instalado. fastfetch busca sus datos en <ejecutable>/../share y clauncher apunta XDG_CONFIG_DIRS
+  # a <paquete>/etc/xdg, así que no hace falta nada más.
+  if [ -d "$pdir/overlay" ]; then cp -a "$pdir/overlay/." "$root/"; fi
 
   if [ -d "$OUT" ]; then rm -rf -- "$OUT"; fi
   mv "$root" "$OUT"
